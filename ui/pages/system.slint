@@ -15,7 +15,7 @@ component DiskRing inherits Rectangle {
         height: 100%;
         border-radius: 23px;
         border-width: 4px;
-        border-color: #1B2637;
+        border-color: Theme.stroke;
         background: transparent;
     }
     Path {
@@ -79,22 +79,39 @@ export component SystemPage inherits Rectangle {
 
         VerticalLayout {
             alignment: start;
-            padding: 16px;
+            padding-left: 12px;
+            padding-right: 12px;
+            padding-top: 0px;
+            padding-bottom: 12px;
             spacing: 10px;
 
-            HorizontalLayout {
-                cross-axis-alignment: center;
-                Text {
-                    text: "系统信息";
-                    color: Theme.text;
-                    font-size: 21px;
-                    font-weight: 700;
-                    horizontal-stretch: 1;
-                }
-                Text {
-                    text: root.host + " · " + root.user;
-                    color: Theme.faint;
-                    font-size: 10px;
+            // Page title block: Light 30 title with a mono subtitle, as tmop draws it.
+            Rectangle {
+                height: 64px;
+                background: transparent;
+
+                VerticalLayout {
+                    alignment: start;
+                    padding-left: 4px;
+                    padding-top: 2px;
+                    spacing: 2px;
+
+                    Text {
+                        text: "系统信息";
+                        color: Theme.text;
+                        font-size: 30px;
+                        font-weight: 300;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: root.host + " · " + root.user;
+                        color: Theme.faint;
+                        font-size: 12px;
+                        letter-spacing: 0.3px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        wrap: no-wrap;
+                    }
                 }
             }
 
@@ -111,7 +128,7 @@ export component SystemPage inherits Rectangle {
                         alignment: start;
                         padding: 14px;
                         spacing: 2px;
-                        Text { text: "操作系统"; color: Theme.muted; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; }
+                        Text { text: "操作系统"; color: Theme.faint; font-size: 11px; font-weight: 600; letter-spacing: 1.6px; }
                         Rectangle { height: 5px; background: transparent; }
                         InfoRow { label: "名称"; value: root.os-name; }
                         InfoRow { label: "版本"; value: root.os-version; }
@@ -130,7 +147,7 @@ export component SystemPage inherits Rectangle {
                         alignment: start;
                         padding: 14px;
                         spacing: 2px;
-                        Text { text: "处理器"; color: Theme.muted; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; }
+                        Text { text: "处理器"; color: Theme.faint; font-size: 11px; font-weight: 600; letter-spacing: 1.6px; }
                         Rectangle { height: 5px; background: transparent; }
                         Text {
                             text: root.cpu-brand;
@@ -156,7 +173,7 @@ export component SystemPage inherits Rectangle {
                         alignment: start;
                         padding: 14px;
                         spacing: 2px;
-                        Text { text: "内存"; color: Theme.muted; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; }
+                        Text { text: "内存"; color: Theme.faint; font-size: 11px; font-weight: 600; letter-spacing: 1.6px; }
                         Rectangle { height: 5px; background: transparent; }
                         InfoRow { label: "总容量"; value: root.mem-total; }
                         InfoRow { label: "已使用"; value: root.mem-used; }
@@ -190,7 +207,7 @@ export component SystemPage inherits Rectangle {
                         alignment: start;
                         padding: 14px;
                         spacing: 2px;
-                        Text { text: "运行状态"; color: Theme.muted; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; }
+                        Text { text: "运行状态"; color: Theme.faint; font-size: 11px; font-weight: 600; letter-spacing: 1.6px; }
                         Rectangle { height: 5px; background: transparent; }
                         InfoRow { label: "已运行"; value: root.uptime; }
                         InfoRow { label: "启动时间"; value: root.boot-time; }
@@ -212,15 +229,16 @@ export component SystemPage inherits Rectangle {
                         cross-axis-alignment: center;
                         Text {
                             text: "处理器核心";
-                            color: Theme.text;
-                            font-size: 12px;
+                            color: Theme.faint;
+                            font-size: 11px;
                             font-weight: 600;
+                            letter-spacing: 1.6px;
                             horizontal-stretch: 1;
                         }
                         Text {
                             text: root.core-subtitle;
                             color: Theme.faint;
-                            font-size: 9px;
+                            font-size: 11px;
                         }
                     }
 
@@ -261,16 +279,17 @@ export component SystemPage inherits Rectangle {
                             }
                             Text {
                                 text: "存储设备";
-                                color: Theme.text;
-                                font-size: 12px;
+                                color: Theme.faint;
+                                font-size: 11px;
                                 font-weight: 600;
+                                letter-spacing: 1.6px;
                                 horizontal-stretch: 1;
                                 vertical-alignment: center;
                             }
                             Text {
                                 text: root.disks.length + " 个卷";
                                 color: Theme.faint;
-                                font-size: 9px;
+                                font-size: 11px;
                                 vertical-alignment: center;
                             }
                         }
@@ -392,16 +411,17 @@ export component SystemPage inherits Rectangle {
                             }
                             Text {
                                 text: "网络接口";
-                                color: Theme.text;
-                                font-size: 12px;
+                                color: Theme.faint;
+                                font-size: 11px;
                                 font-weight: 600;
+                                letter-spacing: 1.6px;
                                 horizontal-stretch: 1;
                                 vertical-alignment: center;
                             }
                             Text {
                                 text: root.networks.length + " 个";
                                 color: Theme.faint;
-                                font-size: 9px;
+                                font-size: 11px;
                                 vertical-alignment: center;
                             }
                         }
@@ -512,23 +532,23 @@ export component SystemPage inherits Rectangle {
 
                     VerticalLayout {
                         spacing: 2px;
-                        Text { text: "CPU"; color: Theme.faint; font-size: 9px; font-weight: 700; letter-spacing: 0.5px; }
-                        Text { text: root.live-cpu; color: Theme.blue; font-size: 17px; font-weight: 700; }
+                        Text { text: "CPU"; color: Theme.faint; font-size: 11px; letter-spacing: 1.5px; }
+                        Text { text: root.live-cpu; color: Theme.metric-cpu; font-size: 18px; font-weight: 600; }
                     }
                     VerticalLayout {
                         spacing: 2px;
-                        Text { text: "内存"; color: Theme.faint; font-size: 9px; font-weight: 700; letter-spacing: 0.5px; }
-                        Text { text: root.live-memory; color: Theme.purple; font-size: 17px; font-weight: 700; }
+                        Text { text: "内存"; color: Theme.faint; font-size: 11px; letter-spacing: 1.5px; }
+                        Text { text: root.live-memory; color: Theme.metric-memory; font-size: 18px; font-weight: 600; }
                     }
                     VerticalLayout {
                         spacing: 2px;
-                        Text { text: "磁盘"; color: Theme.faint; font-size: 9px; font-weight: 700; letter-spacing: 0.5px; }
-                        Text { text: root.live-disk; color: Theme.orange; font-size: 17px; font-weight: 700; }
+                        Text { text: "磁盘"; color: Theme.faint; font-size: 11px; letter-spacing: 1.5px; }
+                        Text { text: root.live-disk; color: Theme.metric-disk; font-size: 18px; font-weight: 600; }
                     }
                     VerticalLayout {
                         spacing: 2px;
-                        Text { text: "网络"; color: Theme.faint; font-size: 9px; font-weight: 700; letter-spacing: 0.5px; }
-                        Text { text: root.live-net; color: Theme.cyan; font-size: 17px; font-weight: 700; }
+                        Text { text: "网络"; color: Theme.faint; font-size: 11px; letter-spacing: 1.5px; }
+                        Text { text: root.live-net; color: Theme.metric-network; font-size: 18px; font-weight: 600; }
                     }
 
                     Rectangle { horizontal-stretch: 1; background: transparent; }
@@ -545,7 +565,7 @@ export component SystemPage inherits Rectangle {
                         Text {
                             text: root.sample-info;
                             color: Theme.faint;
-                            font-size: 9px;
+                            font-size: 11px;
                             vertical-alignment: center;
                         }
                     }

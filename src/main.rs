@@ -74,6 +74,34 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
     {
+        let vm = vm.clone();
+        ui.on_set_tree_mode(move |mode| {
+            vm.borrow_mut().set_tree_mode(mode == 1);
+        });
+    }
+    {
+        let vm = vm.clone();
+        ui.on_tree_toggle(move |pid| {
+            vm.borrow_mut().toggle_expand(pid);
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let toast = toast.clone();
+        let vm = vm.clone();
+        ui.on_copy_list(move || {
+            let csv = vm.borrow().visible_csv();
+            let message = if csv.lines().count() <= 1 {
+                "列表还没有数据".to_string()
+            } else {
+                copy_text(csv)
+            };
+            if let Some(ui) = weak.upgrade() {
+                show_toast(&ui, &toast, message);
+            }
+        });
+    }
+    {
         let shared = shared.clone();
         let weak = ui.as_weak();
         let toast = toast.clone();
@@ -379,38 +407,38 @@ fn show_toast(ui: &AppWindow, toast: &Rc<RefCell<Toast>>, text: impl Into<String
 /// Bakes the ambient background into one bitmap at startup. Stretching a texture is far cheaper
 /// in the software renderer than evaluating two large radial gradients on every repaint.
 fn pre_render_backdrop() -> slint::Image {
+    // tmop's window backdrop: an elliptical gradient centred above the top left (18 % across,
+    // 10 % above the window), hi #16213A in the middle, mid #0B0F1C at 45 % of the radius, edge
+    // #070A12 from there out. The ellipse is 1200 x 700 on a 1440 x 900 window.
     const SIZE: u32 = 384;
+    let hi = [0x16u8, 0x21, 0x3A];
+    let mid = [0x0Bu8, 0x0F, 0x1C];
+    let edge = [0x07u8, 0x0A, 0x12];
+    let mix = |a: [u8; 3], b: [u8; 3], t: f32| -> [u8; 3] {
+        let t = t.clamp(0.0, 1.0);
+        [
+            (a[0] as f32 + (b[0] as f32 - a[0] as f32) * t) as u8,
+            (a[1] as f32 + (b[1] as f32 - a[1] as f32) * t) as u8,
+            (a[2] as f32 + (b[2] as f32 - a[2] as f32) * t) as u8,
+        ]
+    };
     let mut buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(SIZE, SIZE);
     let pixels = buffer.make_mut_slice();
-    let glows = [
-        (-0.08f32, -0.16f32, 0.95f32, [10.0f32, 132.0, 255.0], 0.12f32),
-        (1.10f32, 1.12f32, 1.05f32, [191.0, 90.0, 242.0], 0.08f32),
-    ];
     for y in 0..SIZE {
         for x in 0..SIZE {
             let nx = x as f32 / (SIZE - 1) as f32;
             let ny = y as f32 / (SIZE - 1) as f32;
-            let mut r = 8.0f32;
-            let mut g = 12.0f32;
-            let mut b = 18.0f32;
-            for (cx, cy, radius, color, strength) in glows {
-                let dx = nx - cx;
-                let dy = ny - cy;
-                let distance = (dx * dx + dy * dy).sqrt();
-                if distance < radius {
-                    let falloff = 1.0 - distance / radius;
-                    let weight = falloff * falloff * strength;
-                    r += color[0] * weight;
-                    g += color[1] * weight;
-                    b += color[2] * weight;
-                }
-            }
-            pixels[(y * SIZE + x) as usize] = slint::Rgba8Pixel {
-                r: r.clamp(0.0, 255.0) as u8,
-                g: g.clamp(0.0, 255.0) as u8,
-                b: b.clamp(0.0, 255.0) as u8,
-                a: 255,
+            let (cx, cy) = (0.18f32, -0.10f32);
+            let (rx, ry) = (1200.0 / 1440.0, 700.0 / 900.0);
+            let distance = (((nx - cx) / rx).powi(2) + ((ny - cy) / ry).powi(2)).sqrt();
+            let c = if distance <= 0.45 {
+                mix(hi, mid, distance / 0.45)
+            } else if distance <= 1.0 {
+                mix(mid, edge, (distance - 0.45) / 0.55)
+            } else {
+                edge
             };
+            pixels[(y * SIZE + x) as usize] = slint::Rgba8Pixel { r: c[0], g: c[1], b: c[2], a: 255 };
         }
     }
     slint::Image::from_rgba8(buffer)
@@ -427,7 +455,7 @@ fn apply_ui(
         let guard = shared.lock().unwrap_or_else(|error| error.into_inner());
         let diag_view = guard.diag.view();
         let overview = viewmodel::overview_ui(&guard, &diag_view);
-        let diag = viewmodel::diag_ui(&diag_view, &guard.system);
+        let diag = viewmodel::diag_ui(&diag_view, &guard);
         let system = viewmodel::system_ui(&guard);
         let selected = vm.borrow().selected(&guard);
         let rows = vm.borrow_mut().process_rows(&guard);
@@ -527,6 +555,7 @@ fn apply_ui(
     ui.set_diag_memory(Rc::new(slint::VecModel::from(diag.rows_memory)).into());
     ui.set_diag_io(Rc::new(slint::VecModel::from(diag.rows_io)).into());
     ui.set_diag_marks(Rc::new(slint::VecModel::from(diag.marks)).into());
+    ui.set_diag_consumers(Rc::new(slint::VecModel::from(diag.consumers)).into());
     ui.set_diag_paused(paused);
     ui.set_diag_sample_info(diag.sample_info.into());
     ui.set_diag_verdict(diag.verdict.into());
@@ -575,7 +604,7 @@ fn apply_ui(
         )
         .into(),
     );
-    ui.set_status_right("TMOP Slint v0.3.0 · GPL-3.0".into());
+    ui.set_status_right("TMOP Slint v0.4.0 · GPL-3.0".into());
     ui.set_clock_time(crate::core::format::clock_now().into());
 
     let toast_text = {

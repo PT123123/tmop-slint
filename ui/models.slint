@@ -13,6 +13,10 @@ export struct ProcessRow {
     memory-text: string,
     disk-text: string,
     detail: string,
+    // Tree view: indentation level, whether the row has children and its current state.
+    depth: int,
+    expandable: bool,
+    expanded: bool,
 }
 
 export struct TopProcess {
@@ -68,6 +72,19 @@ export struct DiagRow {
 export struct DiagMarkRow {
     label: string,
     summary: string,
+    // One line per metric captured when the mark was taken.
+    detail: string,
+}
+
+export struct DiagConsumerRow {
+    name: string,
+    initial: string,
+    tone: int,
+    instances: int,
+    cpu-text: string,
+    mem-text: string,
+    disk-text: string,
+    cpu: float,
 }
 
 export struct DiskRow {

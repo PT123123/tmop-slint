@@ -5,10 +5,11 @@
 
 use crate::core::diagnostics::{DiagView, MetricView};
 use crate::core::format as fmt;
-use crate::core::model::{HistoryPoint, ProcState, ProcessInfo, SystemDetails, SystemSnapshot};
+use crate::core::model::{HistoryPoint, ProcState, ProcessInfo, SystemDetails};
 use crate::core::sampler::Shared;
 use crate::{
-    CoreCell, DiagMarkRow, DiagRow, DiskMini, DiskRow, NetMini, NetRow, ProcessRow, TopProcess,
+    CoreCell, DiagConsumerRow, DiagMarkRow, DiagRow, DiskMini, DiskRow, NetMini, NetRow, ProcessRow,
+    TopProcess,
 };
 use slint::Color;
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -98,6 +99,11 @@ pub struct ViewModel {
     pub asc: bool,
     pub filter: ProcessFilter,
     pub selected_pid: i32,
+    /// Tree view on the processes page (parent/child grouping, like the egui original).
+    pub tree_mode: bool,
+    collapsed: HashSet<u32>,
+    /// The rows currently shown, kept for CSV export.
+    last_rows: Vec<ProcessRow>,
     dirty: bool,
     last_process_seq: u64,
     process_history: HashMap<u32, VecDeque<f32>>,
@@ -111,6 +117,9 @@ impl Default for ViewModel {
             asc: false,
             filter: ProcessFilter::All,
             selected_pid: -1,
+            tree_mode: false,
+            collapsed: HashSet::new(),
+            last_rows: Vec::new(),
             dirty: true,
             last_process_seq: u64::MAX,
             process_history: HashMap::new(),
@@ -145,6 +154,42 @@ impl ViewModel {
 
     pub fn select(&mut self, pid: i32) {
         self.selected_pid = pid;
+    }
+
+    pub fn set_tree_mode(&mut self, on: bool) {
+        self.tree_mode = on;
+        self.dirty = true;
+    }
+
+    pub fn toggle_expand(&mut self, pid: i32) {
+        if pid <= 0 {
+            return;
+        }
+        let pid = pid as u32;
+        if self.collapsed.contains(&pid) {
+            self.collapsed.remove(&pid);
+        } else {
+            self.collapsed.insert(pid);
+        }
+        self.dirty = true;
+    }
+
+    /// CSV of the rows currently visible, for clipboard export.
+    pub fn visible_csv(&self) -> String {
+        let mut out = String::from("名称,PID,用户,状态,CPU %,内存,磁盘\n");
+        for row in &self.last_rows {
+            out.push_str(&format!(
+                "{},{},{},{},{},{},{}\n",
+                row.name,
+                row.pid,
+                row.user,
+                row.status,
+                row.cpu_text,
+                row.memory_text,
+                row.disk_text
+            ));
+        }
+        out
     }
 
     pub fn sort_key(&self) -> &'static str {
@@ -186,68 +231,68 @@ impl ViewModel {
             })
             .collect();
 
-        filtered.sort_by(|a, b| {
-            let ordering = match self.sort {
-                SortColumn::Name => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
-                SortColumn::Pid => a.pid.cmp(&b.pid),
-                SortColumn::User => a.user.to_lowercase().cmp(&b.user.to_lowercase()),
-                SortColumn::Status => {
-                    let rank = |state: ProcState| match state {
-                        ProcState::Run => 0,
-                        ProcState::Sleep | ProcState::Idle => 1,
-                        ProcState::Unknown => 2,
-                        ProcState::Stop | ProcState::Suspended => 3,
-                        ProcState::Zombie | ProcState::Dead => 4,
-                    };
-                    rank(a.state).cmp(&rank(b.state))
-                }
-                SortColumn::Cpu => a
-                    .cpu_pct
-                    .partial_cmp(&b.cpu_pct)
-                    .unwrap_or(std::cmp::Ordering::Equal),
-                SortColumn::Memory => a.memory.cmp(&b.memory),
-                SortColumn::Disk => a
-                    .disk_bps()
-                    .partial_cmp(&b.disk_bps())
-                    .unwrap_or(std::cmp::Ordering::Equal),
-            };
-            let ordering = if self.asc {
-                ordering
-            } else {
-                ordering.reverse()
-            };
-            // Keep the table stable when the primary key is equal.
-            ordering.then_with(|| a.pid.cmp(&b.pid))
-        });
+        filtered.sort_by(|a, b| compare_processes(a, b, self.sort, self.asc));
 
-        let rows = filtered
-            .into_iter()
-            .map(|process| {
-                let (status, state_level) = state_label(process.state);
-                ProcessRow {
-                    pid: process.pid as i32,
-                    name: process.name.clone().into(),
-                    initial: initial_of(&process.name).into(),
-                    tone: tone_of(&process.name),
-                    user: if process.user.is_empty() {
-                        "-".to_string()
-                    } else {
-                        process.user.clone()
-                    }
-                    .into(),
-                    status: status.into(),
-                    state_level,
-                    cpu_text: cpu_text(process.cpu_pct).into(),
-                    cpu: process.cpu_pct,
-                    memory_text: fmt::bytes(process.memory).into(),
-                    disk_text: fmt::bytes_rate(process.disk_bps()).into(),
-                    detail: detail_of(process).into(),
-                }
-            })
-            .collect();
+        let tree = self.tree_mode && needle.is_empty();
+        let rows = if tree {
+            self.tree_rows(&filtered)
+        } else {
+            filtered
+                .iter()
+                .map(|process| flat_row(process))
+                .collect::<Vec<ProcessRow>>()
+        };
+        self.last_rows = rows.clone();
         self.last_process_seq = shared.process_seq;
         self.dirty = false;
         Some(rows)
+    }
+
+    /// Visible rows for tree view: sorted roots first, then children below their parent while
+    /// not collapsed. Collapsed parents still show as rows with an expand chevron.
+    fn tree_rows(&self, filtered: &[&ProcessInfo]) -> Vec<ProcessRow> {
+        let by_pid: HashMap<u32, usize> = filtered
+            .iter()
+            .enumerate()
+            .map(|(index, process)| (process.pid, index))
+            .collect();
+        let mut children: HashMap<u32, Vec<usize>> = HashMap::new();
+        let mut roots: Vec<usize> = Vec::new();
+        for (index, process) in filtered.iter().enumerate() {
+            match process.parent {
+                Some(parent) if parent != process.pid && by_pid.contains_key(&parent) => {
+                    children.entry(parent).or_default().push(index);
+                }
+                _ => roots.push(index),
+            }
+        }
+        let cmp = |a: &usize, b: &usize| {
+            compare_processes(filtered[*a], filtered[*b], self.sort, self.asc)
+        };
+        roots.sort_by(cmp);
+
+        // Depth-first walk over per-level iterators, so an expanded child's subtree lands
+        // directly below it and before the next sibling.
+        let mut stack: Vec<(std::vec::IntoIter<usize>, usize)> = vec![(roots.into_iter(), 0)];
+        let mut out = Vec::with_capacity(filtered.len());
+        while !stack.is_empty() {
+            let next = stack.last_mut().unwrap().0.next();
+            let depth = stack.last().unwrap().1;
+            let Some(index) = next else {
+                stack.pop();
+                continue;
+            };
+            let process = filtered[index];
+            let mut kids = children.get(&process.pid).cloned().unwrap_or_default();
+            let expandable = !kids.is_empty();
+            let expanded = expandable && !self.collapsed.contains(&process.pid);
+            out.push(process_row_of(process, depth, expandable, expanded));
+            if expanded {
+                kids.sort_by(cmp);
+                stack.push((kids.into_iter(), depth + 1));
+            }
+        }
+        out
     }
 
     pub fn selected(&self, shared: &Shared) -> Option<SelectedInfo> {
@@ -557,6 +602,7 @@ pub struct DiagUi {
     pub rows_memory: Vec<DiagRow>,
     pub rows_io: Vec<DiagRow>,
     pub marks: Vec<DiagMarkRow>,
+    pub consumers: Vec<DiagConsumerRow>,
     pub sample_info: String,
     pub verdict: String,
     pub verdict_detail: String,
@@ -570,7 +616,7 @@ pub struct DiagUi {
     pub live_net: String,
 }
 
-pub fn diag_ui(view: &DiagView, snapshot: &SystemSnapshot) -> DiagUi {
+pub fn diag_ui(view: &DiagView, shared: &Shared) -> DiagUi {
     let rows_memory = view.memory_group().iter().map(to_diag_row).collect();
     let rows_io = view.io_group().iter().map(to_diag_row).collect();
     let marks = view
@@ -581,8 +627,10 @@ pub fn diag_ui(view: &DiagView, snapshot: &SystemSnapshot) -> DiagUi {
         .map(|mark| DiagMarkRow {
             label: mark.label.clone().into(),
             summary: mark.summary.clone().into(),
+            detail: mark.detail.join("\n").into(),
         })
         .collect();
+    let consumers = diag_consumers(shared);
     let hot = view.hot_count();
     let warn = view.warn_count();
     let ok = view.metrics.len().saturating_sub(hot + warn);
@@ -613,6 +661,7 @@ pub fn diag_ui(view: &DiagView, snapshot: &SystemSnapshot) -> DiagUi {
         rows_memory,
         rows_io,
         marks,
+        consumers,
         sample_info: format!(
             "{} 采样 · {} 个样本 · {}",
             format_interval(view.interval_ms),
@@ -629,11 +678,52 @@ pub fn diag_ui(view: &DiagView, snapshot: &SystemSnapshot) -> DiagUi {
         ok_count: ok as i32,
         warn_count: warn as i32,
         hot_count: hot as i32,
-        live_cpu: fmt::percent(snapshot.cpu_usage),
-        live_memory: fmt::percent(snapshot.mem_percent()),
-        live_disk: fmt::bytes_rate(snapshot.disk_bps()),
-        live_net: fmt::bytes_rate(snapshot.net_bps()),
+        live_cpu: fmt::percent(shared.system.cpu_usage),
+        live_memory: fmt::percent(shared.system.mem_percent()),
+        live_disk: fmt::bytes_rate(shared.system.disk_bps()),
+        live_net: fmt::bytes_rate(shared.system.net_bps()),
     }
+}
+
+/// Top process groups aggregated by executable name, mirroring the egui diagnostics
+/// "consumers" card: instances of the same binary are summed instead of listed separately.
+fn diag_consumers(shared: &Shared) -> Vec<DiagConsumerRow> {
+    #[derive(Default)]
+    struct Group {
+        instances: u32,
+        cpu: f32,
+        memory: u64,
+        disk_bps: f64,
+    }
+    let mut groups: HashMap<&str, Group> = HashMap::new();
+    for process in &shared.processes {
+        let group = groups.entry(process.name.as_str()).or_default();
+        group.instances += 1;
+        group.cpu += process.cpu_pct;
+        group.memory += process.memory;
+        group.disk_bps += process.disk_bps();
+    }
+    let mut entries: Vec<(&str, Group)> = groups.into_iter().collect();
+    entries.sort_by(|a, b| {
+        b.1.cpu
+            .partial_cmp(&a.1.cpu)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| b.1.memory.cmp(&a.1.memory))
+    });
+    entries
+        .into_iter()
+        .take(6)
+        .map(|(name, group)| DiagConsumerRow {
+            name: name.into(),
+            initial: initial_of(name).into(),
+            tone: tone_of(name),
+            instances: group.instances as i32,
+            cpu_text: cpu_text(group.cpu).into(),
+            mem_text: fmt::bytes(group.memory).into(),
+            disk_text: fmt::bytes_rate(group.disk_bps).into(),
+            cpu: group.cpu.clamp(0.0, 100.0),
+        })
+        .collect()
 }
 
 pub struct SystemUi {
@@ -792,6 +882,77 @@ pub fn system_ui(shared: &Shared) -> SystemUi {
         process_count: snapshot.process_count.to_string(),
         disks,
         networks,
+    }
+}
+
+/// Total ordering used for both the flat list and tree ordering, so switching views keeps
+/// the chosen column meaningful.
+fn compare_processes(
+    a: &ProcessInfo,
+    b: &ProcessInfo,
+    sort: SortColumn,
+    asc: bool,
+) -> std::cmp::Ordering {
+    let ordering = match sort {
+        SortColumn::Name => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+        SortColumn::Pid => a.pid.cmp(&b.pid),
+        SortColumn::User => a.user.to_lowercase().cmp(&b.user.to_lowercase()),
+        SortColumn::Status => {
+            let rank = |state: ProcState| match state {
+                ProcState::Run => 0,
+                ProcState::Sleep | ProcState::Idle => 1,
+                ProcState::Unknown => 2,
+                ProcState::Stop | ProcState::Suspended => 3,
+                ProcState::Zombie | ProcState::Dead => 4,
+            };
+            rank(a.state).cmp(&rank(b.state))
+        }
+        SortColumn::Cpu => a
+            .cpu_pct
+            .partial_cmp(&b.cpu_pct)
+            .unwrap_or(std::cmp::Ordering::Equal),
+        SortColumn::Memory => a.memory.cmp(&b.memory),
+        SortColumn::Disk => a
+            .disk_bps()
+            .partial_cmp(&b.disk_bps())
+            .unwrap_or(std::cmp::Ordering::Equal),
+    };
+    let ordering = if asc {
+        ordering
+    } else {
+        ordering.reverse()
+    };
+    // Keep the table stable when the primary key is equal.
+    ordering.then_with(|| a.pid.cmp(&b.pid))
+}
+
+fn flat_row(process: &ProcessInfo) -> ProcessRow {
+    process_row_of(process, 0, false, false)
+}
+
+fn process_row_of(process: &ProcessInfo, depth: usize, expandable: bool, expanded: bool) -> ProcessRow {
+    let (status, state_level) = state_label(process.state);
+    ProcessRow {
+        pid: process.pid as i32,
+        name: process.name.clone().into(),
+        initial: initial_of(&process.name).into(),
+        tone: tone_of(&process.name),
+        user: if process.user.is_empty() {
+            "-".to_string()
+        } else {
+            process.user.clone()
+        }
+        .into(),
+        status: status.into(),
+        state_level,
+        cpu_text: cpu_text(process.cpu_pct).into(),
+        cpu: process.cpu_pct,
+        memory_text: fmt::bytes(process.memory).into(),
+        disk_text: fmt::bytes_rate(process.disk_bps()).into(),
+        detail: detail_of(process).into(),
+        depth: depth as i32,
+        expandable,
+        expanded,
     }
 }
 
@@ -1029,5 +1190,79 @@ fn fallback(value: &str) -> String {
         "-".to_string()
     } else {
         value.to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::diagnostics::Diagnostics;
+    use crate::core::sampler::Shared;
+
+    fn shared_with(processes: Vec<ProcessInfo>) -> Shared {
+        Shared {
+            system: Default::default(),
+            system_seq: 0,
+            processes,
+            process_seq: 1,
+            details: Default::default(),
+            history: Default::default(),
+            diag: Diagnostics::new(2000),
+            force_refresh: false,
+        }
+    }
+
+    fn proc(pid: u32, parent: Option<u32>, name: &str, cpu: f32) -> ProcessInfo {
+        ProcessInfo {
+            pid,
+            parent,
+            name: name.into(),
+            cpu_pct: cpu,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn tree_orders_children_below_parents_and_respects_collapse() {
+        let shared = shared_with(vec![
+            proc(1, None, "root_a", 1.0),
+            proc(2, Some(1), "child_a1", 5.0),
+            proc(3, None, "root_b", 2.0),
+            proc(4, Some(2), "grandchild", 9.0),
+        ]);
+        let mut vm = ViewModel::default();
+        vm.set_tree_mode(true);
+
+        let rows = vm.process_rows(&shared).unwrap();
+        let pids: Vec<i32> = rows.iter().map(|row| row.pid).collect();
+        // Roots first sorted by CPU desc, children right below their parent.
+        assert_eq!(pids, vec![3, 1, 2, 4]);
+        assert_eq!(rows[1].depth, 0);
+        assert_eq!(rows[2].depth, 1);
+        assert_eq!(rows[3].depth, 2);
+        assert!(rows[1].expandable && rows[1].expanded);
+        assert!(rows[2].expandable && rows[2].expanded);
+
+        vm.toggle_expand(1);
+        let rows = vm.process_rows(&shared).unwrap();
+        let pids: Vec<i32> = rows.iter().map(|row| row.pid).collect();
+        assert_eq!(pids, vec![3, 1]);
+        assert!(!rows[1].expanded);
+    }
+
+    #[test]
+    fn search_falls_back_to_flat_list() {
+        let shared = shared_with(vec![
+            proc(1, None, "explorer", 1.0),
+            proc(2, Some(1), "notepad", 2.0),
+        ]);
+        let mut vm = ViewModel::default();
+        vm.set_tree_mode(true);
+        vm.set_search("notepad".to_string());
+
+        let rows = vm.process_rows(&shared).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].depth, 0);
+        assert!(!rows[0].expandable);
     }
 }

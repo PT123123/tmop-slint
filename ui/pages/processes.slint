@@ -8,6 +8,7 @@ import {
 export component ProcessesPage inherits Rectangle {
     in-out property <string> search-text;
     in-out property <int> filter: 0;
+    in-out property <int> view-mode: 0;
     in property <[ProcessRow]> processes;
     in property <int> total;
     in property <int> app-count;
@@ -57,56 +58,139 @@ export component ProcessesPage inherits Rectangle {
     callback copy-pid();
     callback copy-command();
     callback open-location();
+    callback copy-list();
+    callback set-tree-mode(int);
+    callback tree-toggle(int);
 
     private property <bool> compact: root.width < 1000px;
 
     background: transparent;
 
     VerticalLayout {
-        padding: 16px;
+        padding-left: 12px;
+        padding-right: 12px;
+        padding-top: 0px;
+        padding-bottom: 12px;
         spacing: 10px;
 
-        HorizontalLayout {
-            spacing: 10px;
-            cross-axis-alignment: center;
+        // Page title block: Light 30 title with a mono subtitle, as tmop draws it.
+        Rectangle {
+            height: 64px;
+            background: transparent;
 
             VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: 1px;
+                alignment: start;
+                padding-left: 4px;
+                padding-top: 2px;
+                spacing: 2px;
+
                 Text {
                     text: "进程";
                     color: Theme.text;
-                    font-size: 21px;
-                    font-weight: 700;
+                    font-size: 30px;
+                    font-weight: 300;
                     vertical-alignment: center;
                 }
                 Text {
                     text: root.total + " 个进程 · " + root.app-count + " 个在运行 · 单击选中，右击更多操作，双击打开位置";
                     color: Theme.faint;
-                    font-size: 10px;
+                    font-size: 12px;
+                    letter-spacing: 0.3px;
                     vertical-alignment: center;
+                    overflow: elide;
+                    wrap: no-wrap;
                 }
             }
+        }
 
+        // Toolbar: tmop's page toolbar, buttons left-aligned under the title.
+        HorizontalLayout {
+            height: 36px;
+            spacing: 8px;
+            cross-axis-alignment: center;
+            alignment: start;
+
+            AppButton {
+                text: "结束任务";
+                primary: true;
+                usable: root.selected-pid > 0;
+                clicked => { root.ask-kill(root.selected-pid); }
+            }
             AppButton {
                 text: "刷新";
                 clicked => { root.refresh(); }
             }
             AppButton {
-                text: "结束任务";
-                danger: true;
-                usable: root.selected-pid > 0;
-                clicked => { root.ask-kill(root.selected-pid); }
+                text: "复制列表";
+                clicked => { root.copy-list(); }
+            }
+            Segmented {
+                width: 96px;
+                options: ["列表", "树"];
+                current <=> root.view-mode;
+                changed(index) => { root.set-tree-mode(index); }
+            }
+
+            Rectangle { horizontal-stretch: 1; background: transparent; }
+
+            if root.view-mode == 1 && root.search-text != "" : Text {
+                text: "（搜索时显示平铺列表）";
+                color: Theme.orange;
+                font-size: 11px;
+                vertical-alignment: center;
+            }
+            Text {
+                text: "显示 " + root.processes.length + " 个";
+                color: Theme.faint;
+                font-size: 11px;
+                vertical-alignment: center;
             }
         }
 
-        HorizontalLayout {
-            height: 74px;
-            spacing: 10px;
-            MiniStat { horizontal-stretch: 1; show-axis: true; title: "CPU"; value: root.cpu-text; line: root.cpu-line; area: root.cpu-area; accent: Theme.blue; }
-            MiniStat { horizontal-stretch: 1; show-axis: true; title: "内存"; value: root.mem-text; line: root.mem-line; area: root.mem-area; accent: Theme.purple; }
-            MiniStat { horizontal-stretch: 1; show-axis: true; title: "磁盘"; value: root.disk-text; line: root.disk-line; area: root.disk-area; accent: Theme.orange; }
-            MiniStat { horizontal-stretch: 1; show-axis: true; title: "网络"; value: root.net-text; line: root.net-line; area: root.net-area; accent: Theme.cyan; }
+        // History strip: four graph tiles in one card, as tmop draws it (108 px).
+        Card {
+            height: 108px;
+
+            HorizontalLayout {
+                padding: 0px;
+                spacing: 0px;
+
+                MiniStat {
+                    horizontal-stretch: 1;
+                    title: "CPU";
+                    value: root.cpu-text;
+                    line: root.cpu-line;
+                    area: root.cpu-area;
+                    accent: Theme.metric-cpu;
+                }
+                Rectangle { width: 1px; background: Theme.stroke-soft; }
+                MiniStat {
+                    horizontal-stretch: 1;
+                    title: "内存";
+                    value: root.mem-text;
+                    line: root.mem-line;
+                    area: root.mem-area;
+                    accent: Theme.metric-memory;
+                }
+                Rectangle { width: 1px; background: Theme.stroke-soft; }
+                MiniStat {
+                    horizontal-stretch: 1;
+                    title: "磁盘";
+                    value: root.disk-text;
+                    line: root.disk-line;
+                    area: root.disk-area;
+                    accent: Theme.metric-disk;
+                }
+                Rectangle { width: 1px; background: Theme.stroke-soft; }
+                MiniStat {
+                    horizontal-stretch: 1;
+                    title: "网络";
+                    value: root.net-text;
+                    line: root.net-line;
+                    area: root.net-area;
+                    accent: Theme.metric-network;
+                }
+            }
         }
 
         HorizontalLayout {
@@ -114,56 +198,42 @@ export component ProcessesPage inherits Rectangle {
             spacing: 10px;
 
             // Process table
-            Card {
+            Rectangle {
                 horizontal-stretch: 1;
+                border-radius: 8px;
+                background: Theme.text.with-alpha(0.03);
+                border-width: 1px;
+                border-color: Theme.stroke-soft;
+                clip: true;
 
                 VerticalLayout {
-                    padding: 10px;
-                    spacing: 7px;
+                    padding: 0px;
+                    spacing: 0px;
 
-                    HorizontalLayout {
-                        spacing: 8px;
-                        cross-axis-alignment: center;
-                        Segmented {
-                            width: root.compact ? 208px : 250px;
-                            options: ["全部", "运行中", "睡眠", "高占用"];
-                            current <=> root.filter;
-                            changed(index) => { root.set-filter(index); }
-                        }
-                        SearchBox {
-                            width: root.compact ? 190px : 270px;
-                            text <=> root.search-text;
-                            edited(value) => { root.search-changed(value); }
-                        }
-                        Text {
-                            text: "显示 " + root.processes.length + " 个";
-                            color: Theme.faint;
-                            font-size: 10px;
-                            vertical-alignment: center;
-                        }
-                        Rectangle { horizontal-stretch: 1; background: transparent; }
-                        Rectangle {
-                            width: 6px;
-                            height: 6px;
-                            border-radius: 3px;
-                            background: root.diag-paused ? Theme.orange : Theme.green;
-                        }
-                        Text {
-                            text: root.diag-paused ? "采样已暂停" : "实时更新";
-                            color: root.diag-paused ? Theme.orange : Theme.green;
-                            font-size: 9px;
-                            vertical-alignment: center;
-                        }
+                    // Filter tabs: tmop's tab bar (36 px, hairline below, accent underline).
+                    Segmented {
+                        tabs: true;
+                        height: 36px;
+                        options: ["全部", "运行中", "睡眠", "高占用"];
+                        current <=> root.filter;
+                        changed(index) => { root.set-filter(index); }
                     }
 
+                    // Header band: panel fill with a hairline below, as tmop draws table headers.
                     Rectangle {
-                        height: 30px;
-                        border-radius: 7px;
-                        background: #0C131E;
+                        height: 36px;
+                        background: Theme.panel;
+
+                        Rectangle {
+                            y: parent.height - 1px;
+                            width: 100%;
+                            height: 1px;
+                            background: Theme.stroke-soft;
+                        }
 
                         HorizontalLayout {
                             padding-left: 10px;
-                            padding-right: 12px;
+                            padding-right: 10px;
                             spacing: 8px;
                             cross-axis-alignment: center;
 
@@ -293,12 +363,12 @@ export component ProcessesPage inherits Rectangle {
                                 width: 38px;
                                 height: 38px;
                                 border-radius: 11px;
-                                background: @linear-gradient(135deg, #2E6BFF 0%, #7A4BE8 100%);
+                                background: @linear-gradient(135deg, Theme.indigo 0%, Theme.purple 100%);
                                 Text {
                                     width: 100%;
                                     height: 100%;
                                     text: "P";
-                                    color: #FFFFFF;
+                                    color: Theme.bg;
                                     font-size: 15px;
                                     font-weight: 700;
                                     horizontal-alignment: center;
@@ -505,7 +575,7 @@ export component ProcessesPage inherits Rectangle {
         width: 196px;
         height: 224px;
         border-radius: 11px;
-        background: #131C29;
+        background: Theme.panel-2;
         border-width: 1px;
         border-color: Theme.stroke;
 

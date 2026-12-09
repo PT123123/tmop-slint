@@ -188,6 +188,8 @@ impl MetricState {
 pub struct MarkView {
     pub label: String,
     pub summary: String,
+    /// One line per metric captured at mark time ("name: value").
+    pub detail: Vec<String>,
 }
 
 #[derive(Clone, Default)]
@@ -327,9 +329,15 @@ impl Diagnostics {
         );
         let id = self.next_mark_id;
         self.next_mark_id += 1;
+        let detail = self
+            .metrics
+            .iter()
+            .map(|metric| format!("{}: {}", metric.def.name, metric.def.unit.format(metric.current)))
+            .collect();
         let mark = MarkView {
             label: format!("#{id}  {label}"),
             summary,
+            detail,
         };
         self.marks.push(mark.clone());
         if self.marks.len() > MARK_LIMIT {

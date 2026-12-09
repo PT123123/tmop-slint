@@ -1,9 +1,9 @@
 import { Theme } from "theme.slint";
 import {
     ProcessRow, TopProcess, CoreCell, DiskMini, NetMini,
-    DiagRow, DiagMarkRow, DiskRow, NetRow,
+    DiagRow, DiagMarkRow, DiagConsumerRow, DiskRow, NetRow,
 } from "models.slint";
-import { AppButton, NavItem, TopStat, SearchBox, Bar, WindowTitleBar } from "widgets.slint";
+import { AppButton, NavItem, TopStat, SearchBox, Bar, Logo, WindowButton } from "widgets.slint";
 import { OverviewPage } from "pages/overview.slint";
 import { ProcessesPage } from "pages/processes.slint";
 import { DiagnosticsPage } from "pages/diagnostics.slint";
@@ -79,6 +79,7 @@ export component AppWindow inherits Window {
     in property <[ProcessRow]> processes;
     in property <int> process-total;
     in property <int> app-count;
+    in-out property <int> tree-mode: 0;
     in property <string> selected-name;
     in property <string> selected-exe;
     in property <string> selected-cmd;
@@ -97,6 +98,7 @@ export component AppWindow inherits Window {
     in property <[DiagRow]> diag-memory;
     in property <[DiagRow]> diag-io;
     in property <[DiagMarkRow]> diag-marks;
+    in property <[DiagConsumerRow]> diag-consumers;
     in property <string> diag-sample-info;
     in property <string> diag-verdict;
     in property <string> diag-verdict-detail;
@@ -150,6 +152,9 @@ export component AppWindow inherits Window {
     callback copy-pid();
     callback copy-command();
     callback open-location();
+    callback copy-list();
+    callback set-tree-mode(int);
+    callback tree-toggle(int);
 
     // Ambient depth, baked into a bitmap at startup.
     Image {
@@ -167,61 +172,93 @@ export component AppWindow inherits Window {
         width: 100%;
         height: 100%;
 
-        WindowTitleBar {
-            section: root.page == 0 ? "概览" : (root.page == 1 ? "进程" : (root.page == 2 ? "诊断" : "系统"));
-            host: root.sys-host;
-            compact: root.compact;
-            maximized: root.maximized;
-            minimize => { root.minimized = true; }
-            toggle-maximize => { root.maximized = !root.maximized; }
-            close => { root.close(); }
-        }
-
-        // Top bar
+        // Header: the title bar and the top bar in one 64 px band, as tmop draws it.
         Rectangle {
-            height: root.compact ? 42px : 48px;
-            background: #0A0F17;
+            height: 64px;
+            background: transparent;
 
-            Rectangle {
-                y: parent.height - 1px;
+            WindowMoveArea {
                 width: 100%;
-                height: 1px;
-                background: Theme.stroke-soft;
-            }
+                height: 100%;
+                TouchArea {
+                    // Double-clicking empty header space toggles maximize.
+                    double-clicked => { root.maximized = !root.maximized; }
+                }
+                HorizontalLayout {
+                    padding-left: 28px;
+                    padding-right: 12px;
+                    spacing: 10px;
+                    cross-axis-alignment: center;
 
-            HorizontalLayout {
-                padding-left: root.compact ? 10px : 16px;
-                padding-right: root.compact ? 10px : 16px;
-                spacing: root.compact ? 8px : 14px;
-                cross-axis-alignment: center;
+                    Logo { width: 28px; height: 28px; }
+                    Text {
+                        text: "TMOP";
+                        color: Theme.text;
+                        font-size: 15px;
+                        font-weight: 600;
+                        letter-spacing: 2.4px;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: "v0.4.0";
+                        color: Theme.faint;
+                        font-size: 10px;
+                        letter-spacing: 0.6px;
+                        vertical-alignment: center;
+                    }
+                    if !root.compact : Text {
+                        text: root.sys-host;
+                        color: Theme.faint;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        wrap: no-wrap;
+                    }
 
-                Rectangle { horizontal-stretch: 1; background: transparent; }
+                    Rectangle { horizontal-stretch: 1; background: transparent; }
 
-                SearchBox {
-                    width: root.compact ? 250px : 360px;
-                    text <=> root.search-text;
-                    edited(value) => {
-                        root.search-changed(value);
-                        root.page = 1;
+                    SearchBox {
+                        width: root.compact ? 240px : 420px;
+                        text <=> root.search-text;
+                        edited(value) => {
+                            root.search-changed(value);
+                            root.page = 1;
+                        }
+                    }
+
+                    Rectangle { horizontal-stretch: 1; background: transparent; }
+
+                    if !root.compact : TopStat { label: "CPU"; value: root.cpu-text; accent: Theme.metric-cpu; }
+                    if !root.compact : TopStat { label: "内存"; value: root.mem-text; accent: Theme.metric-memory; }
+                    if !root.compact : TopStat { label: "磁盘"; value: root.disk-text; accent: Theme.metric-disk; }
+                    if !root.compact : TopStat { label: "网络"; value: root.net-text; accent: Theme.metric-network; }
+                    if !root.compact : Rectangle { width: 1px; height: 24px; background: Theme.stroke-soft; }
+
+                    WindowButton {
+                        glyph: "—";
+                        clicked => { root.minimized = true; }
+                    }
+                    WindowButton {
+                        glyph: "□";
+                        restore: root.maximized;
+                        clicked => { root.maximized = !root.maximized; }
+                    }
+                    WindowButton {
+                        glyph: "×";
+                        danger: true;
+                        clicked => { root.close(); }
                     }
                 }
-
-                Rectangle { horizontal-stretch: 1; background: transparent; }
-
-                TopStat { compact: root.compact; label: "CPU"; value: root.cpu-text; accent: Theme.blue; }
-                TopStat { compact: root.compact; label: "内存"; value: root.mem-text; accent: Theme.purple; }
-                TopStat { compact: root.compact; label: "磁盘"; value: root.disk-text; accent: Theme.orange; }
-                TopStat { compact: root.compact; label: "网络"; value: root.net-text; accent: Theme.cyan; }
             }
         }
 
         HorizontalLayout {
             vertical-stretch: 1;
 
-            // Sidebar
+            // Navigation rail: 84 px wide, the icon above a tracked label, as tmop draws it.
             Rectangle {
-                width: root.compact ? 132px : 184px;
-                background: Theme.sidebar;
+                width: 84px;
+                background: transparent;
 
                 Rectangle {
                     x: parent.width - 1px;
@@ -231,20 +268,9 @@ export component AppWindow inherits Window {
                 }
 
                 VerticalLayout {
-                    padding-left: root.compact ? 8px : 12px;
-                    padding-right: root.compact ? 8px : 12px;
                     padding-top: 12px;
-                    spacing: 3px;
-
-                    Text {
-                        text: "监视";
-                        color: Theme.faint;
-                        font-size: 8px;
-                        font-weight: 700;
-                        letter-spacing: 1.5px;
-                    }
-
-                    Rectangle { height: 4px; background: transparent; }
+                    spacing: 2px;
+                    alignment: center;
 
                     NavItem {
                         text: "概览";
@@ -269,73 +295,6 @@ export component AppWindow inherits Window {
                         icon: @image-url("icons/system.svg");
                         active: root.page == 3;
                         clicked => { root.page = 3; root.nav(3); }
-                    }
-
-                    Rectangle { vertical-stretch: 1; background: transparent; }
-
-                    Rectangle {
-                        height: 118px;
-                        border-radius: 11px;
-                        background: Theme.panel;
-                        border-width: 1px;
-                        border-color: Theme.stroke-soft;
-
-                        VerticalLayout {
-                            padding: 11px;
-                            spacing: 6px;
-
-                            HorizontalLayout {
-                                cross-axis-alignment: center;
-                                Rectangle {
-                                    width: 6px;
-                                    height: 6px;
-                                    border-radius: 3px;
-                                    background: root.diag-paused ? Theme.orange : Theme.green;
-                                }
-                                Text {
-                                    text: root.diag-paused ? "采样已暂停" : "实时采样";
-                                    color: root.diag-paused ? Theme.orange : Theme.green;
-                                    font-size: 9px;
-                                    font-weight: 600;
-                                    vertical-alignment: center;
-                                    horizontal-stretch: 1;
-                                }
-                                Text {
-                                    text: "2s";
-                                    color: Theme.faint;
-                                    font-size: 8px;
-                                    vertical-alignment: center;
-                                }
-                            }
-
-                            Text {
-                                text: "CPU  " + root.cpu-text;
-                                color: Theme.muted;
-                                font-size: 9px;
-                            }
-                            Bar {
-                                value: root.cpu-pct;
-                                accent: Theme.blue;
-                                height: 3px;
-                            }
-                            Text {
-                                text: "内存  " + root.mem-text;
-                                color: Theme.muted;
-                                font-size: 9px;
-                            }
-                            Bar {
-                                value: root.mem-pct;
-                                accent: Theme.purple;
-                                height: 3px;
-                            }
-                        }
-                    }
-
-                    Text {
-                        text: "TMOP Slint v0.3.0";
-                        color: Theme.faint;
-                        font-size: 8px;
-                        horizontal-alignment: center;
                     }
                 }
             }
@@ -418,6 +377,7 @@ export component AppWindow inherits Window {
                     net-line: root.net-line;
                     net-area: root.net-area;
                     diag-paused: root.diag-paused;
+                    view-mode <=> root.tree-mode;
                     search-changed(value) => { root.search-changed(value); }
                     set-filter(index) => { root.set-filter(index); }
                     sort-by(column) => { root.sort-by(column); }
@@ -428,12 +388,16 @@ export component AppWindow inherits Window {
                     copy-pid => { root.copy-pid(); }
                     copy-command => { root.copy-command(); }
                     open-location => { root.open-location(); }
+                    copy-list => { root.copy-list(); }
+                    set-tree-mode(on) => { root.set-tree-mode(on); }
+                    tree-toggle(pid) => { root.tree-toggle(pid); }
                 }
 
                 if root.page == 2 : DiagnosticsPage {
                     rows-memory: root.diag-memory;
                     rows-io: root.diag-io;
                     marks: root.diag-marks;
+                    consumers: root.diag-consumers;
                     paused: root.diag-paused;
                     sample-info: root.diag-sample-info;
                     verdict: root.diag-verdict;
@@ -484,10 +448,10 @@ export component AppWindow inherits Window {
             }
         }
 
-        // Status bar
+        // Status bar: 30 px, a hairline on top, a state dot and mono lines, as tmop draws it.
         Rectangle {
-            height: 26px;
-            background: #070B11;
+            height: 30px;
+            background: transparent;
 
             Rectangle {
                 width: 100%;
@@ -496,21 +460,22 @@ export component AppWindow inherits Window {
             }
 
             HorizontalLayout {
-                padding-left: 14px;
+                padding-left: 16px;
                 padding-right: 14px;
-                spacing: 8px;
+                spacing: 10px;
                 cross-axis-alignment: center;
 
                 Rectangle {
-                    width: 5px;
-                    height: 5px;
+                    width: 6px;
+                    height: 6px;
                     border-radius: 3px;
                     background: root.diag-paused ? Theme.orange : Theme.green;
                 }
                 Text {
                     text: root.status-left;
-                    color: Theme.muted;
-                    font-size: 9px;
+                    color: Theme.faint;
+                    font-size: 11px;
+                    letter-spacing: 0.4px;
                     vertical-alignment: center;
                     horizontal-stretch: 1;
                     overflow: elide;
@@ -519,14 +484,15 @@ export component AppWindow inherits Window {
                 Text {
                     text: root.status-right;
                     color: Theme.faint;
-                    font-size: 9px;
+                    font-size: 11px;
+                    letter-spacing: 0.4px;
                     vertical-alignment: center;
                 }
                 Text {
                     text: root.clock-time;
                     color: Theme.blue;
-                    font-size: 10px;
-                    font-weight: 700;
+                    font-size: 12px;
+                    font-weight: 600;
                     letter-spacing: 1px;
                     vertical-alignment: center;
                 }
@@ -541,7 +507,7 @@ export component AppWindow inherits Window {
         width: 360px;
         height: 32px;
         border-radius: 10px;
-        background: #1B2432;
+        background: Theme.panel-2;
         border-width: 1px;
         border-color: Theme.stroke;
 

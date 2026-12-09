@@ -17,9 +17,10 @@ component CoreGridCard inherits Card {
             cross-axis-alignment: center;
             Text {
                 text: "处理器核心";
-                color: Theme.text;
-                font-size: 12px;
+                color: Theme.faint;
+                font-size: 11px;
                 font-weight: 600;
+                letter-spacing: 1.6px;
                 horizontal-stretch: 1;
             }
             Text {
@@ -60,9 +61,10 @@ component TopConsumersCard inherits Card {
             cross-axis-alignment: center;
             Text {
                 text: "占用最高";
-                color: Theme.text;
-                font-size: 12px;
+                color: Theme.faint;
+                font-size: 11px;
                 font-weight: 600;
+                letter-spacing: 1.6px;
                 horizontal-stretch: 1;
             }
             Segmented {
@@ -119,15 +121,16 @@ component StorageCard inherits Card {
             cross-axis-alignment: center;
             Text {
                 text: "存储空间";
-                color: Theme.text;
-                font-size: 12px;
+                color: Theme.faint;
+                font-size: 11px;
                 font-weight: 600;
+                letter-spacing: 1.6px;
                 horizontal-stretch: 1;
             }
             Text {
                 text: root.disks.length + " 个卷";
                 color: Theme.faint;
-                font-size: 9px;
+                font-size: 11px;
             }
         }
 
@@ -164,15 +167,16 @@ component NetworkCard inherits Card {
             cross-axis-alignment: center;
             Text {
                 text: "网络接口";
-                color: Theme.text;
-                font-size: 12px;
+                color: Theme.faint;
+                font-size: 11px;
                 font-weight: 600;
+                letter-spacing: 1.6px;
                 horizontal-stretch: 1;
             }
             Text {
                 text: root.net-text;
-                color: Theme.cyan;
-                font-size: 10px;
+                color: Theme.metric-network;
+                font-size: 11px;
                 font-weight: 600;
             }
         }
@@ -242,75 +246,65 @@ export component OverviewPage inherits Rectangle {
     background: transparent;
 
     VerticalLayout {
-        padding: 14px;
-        spacing: 10px;
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: 14px;
+        padding-bottom: 14px;
+        spacing: 22px;
 
-        // Hero
+        // Hero: the verdict in one card, as tmop draws it (badge, tracked label, light headline).
         Rectangle {
-            height: root.compact ? 120px : 126px;
-            border-radius: 14px;
+            height: root.compact ? 168px : 118px;
+            border-radius: 10px;
             border-width: 1px;
-            border-color: #22324A;
+            border-color: Theme.stroke;
             clip: true;
-            background: @linear-gradient(112deg, #17243A 0%, #101A28 52%, #0F1621 100%);
-
-            Rectangle {
-                y: parent.height - 1px;
-                width: 100%;
-                height: 1px;
-                background: @linear-gradient(90deg, transparent 0%, Theme.blue.with-alpha(0.4) 30%, Theme.purple.with-alpha(0.3) 70%, transparent 100%);
-            }
+            background: Theme.panel;
 
             HorizontalLayout {
-                padding: 14px;
-                spacing: 14px;
+                padding-left: 24px;
+                padding-right: 24px;
+                padding-top: 16px;
+                padding-bottom: 16px;
+                spacing: 20px;
                 cross-axis-alignment: center;
 
-                HealthRing {
-                    score: root.health-score;
-                    accent: root.health-color;
-                    arc: root.ring-arc;
+                // Verdict glyph on a soft disc.
+                Rectangle {
+                    width: 56px;
+                    height: 56px;
+                    border-radius: 28px;
+                    background: root.health-color.with-alpha(0.12);
+
+                    Text {
+                        width: 100%;
+                        height: 100%;
+                        text: root.health-score >= 90 ? "✓" : "!";
+                        color: root.health-color;
+                        font-size: root.health-score >= 90 ? 25px : 29px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
                 }
 
                 VerticalLayout {
                     vertical-stretch: 1;
-                    spacing: 4px;
+                    spacing: 2px;
 
-                    HorizontalLayout {
-                        cross-axis-alignment: center;
-                        Text {
-                            text: "系统健康";
-                            color: Theme.faint;
-                            font-size: 8px;
-                            font-weight: 700;
-                            letter-spacing: 1.4px;
-                            vertical-alignment: center;
-                            horizontal-stretch: 1;
-                        }
-                        if root.compact : Rectangle {
-                            width: 84px;
-                            height: 20px;
-                            Text {
-                                width: 100%;
-                                height: 100%;
-                                text: "查看进程 →";
-                                color: Theme.blue;
-                                font-size: 10px;
-                                horizontal-alignment: right;
-                                vertical-alignment: center;
-                            }
-                            TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => { root.open-processes(); }
-                            }
-                        }
+                    Text {
+                        text: "系统健康";
+                        color: Theme.faint;
+                        font-size: 11px;
+                        letter-spacing: 1.8px;
+                        vertical-alignment: center;
                     }
 
                     Text {
                         text: root.health-title;
-                        color: Theme.text;
-                        font-size: root.compact ? 21px : 24px;
-                        font-weight: 700;
+                        color: root.health-color;
+                        font-size: root.compact ? 22px : 26px;
+                        font-weight: 300;
                         overflow: elide;
                         wrap: no-wrap;
                     }
@@ -318,49 +312,25 @@ export component OverviewPage inherits Rectangle {
                     Text {
                         text: root.health-detail;
                         color: Theme.muted;
-                        font-size: 10px;
+                        font-size: 13px;
                         wrap: word-wrap;
                         vertical-stretch: 1;
                     }
-
-                    HorizontalLayout {
-                        spacing: 7px;
-                        Pill { label: "CPU"; value: root.cpu-text; accent: Theme.blue; }
-                        Pill { label: "内存"; value: root.mem-text; accent: Theme.purple; }
-                        Pill { label: "磁盘"; value: root.disk-text; accent: Theme.orange; }
-                        Pill { label: "网络"; value: root.net-text; accent: Theme.cyan; }
-                    }
                 }
 
-                if !root.compact : Rectangle { width: 1px; height: 100%; background: Theme.stroke; }
-
-                if !root.compact : VerticalLayout {
+                if !root.compact : AppButton {
+                    text: "查看进程 →";
                     width: 148px;
-                    spacing: 6px;
-
-                    AppButton {
-                        text: "查看进程 →";
-                        horizontal-stretch: 0;
-                        clicked => { root.open-processes(); }
-                    }
-                    VerticalLayout {
-                        spacing: 0px;
-                        Text { text: "运行时间"; color: Theme.faint; font-size: 8px; }
-                        Text { text: root.sys-uptime; color: Theme.text; font-size: 10px; font-weight: 600; overflow: elide; wrap: no-wrap; }
-                    }
-                    VerticalLayout {
-                        spacing: 0px;
-                        Text { text: "进程 / 核心"; color: Theme.faint; font-size: 8px; }
-                        Text { text: root.sys-procs + " 个 · " + root.sys-frequency; color: Theme.muted; font-size: 9px; overflow: elide; wrap: no-wrap; }
-                    }
+                    height: 44px;
+                    clicked => { root.open-processes(); }
                 }
             }
         }
 
-        // Four live cards: one row on wide screens, 2x2 on portrait.
+        // Four live cards: one row on wide screens, 2x2 on portrait (tmop's 163 px tiles).
         GridLayout {
-            height: root.compact ? 286px : 140px;
-            spacing: 10px;
+            height: root.compact ? 336px : 163px;
+            spacing: 14px;
 
             StatCard {
                 row: 0;
@@ -372,7 +342,7 @@ export component OverviewPage inherits Rectangle {
                 detail: root.cpu-detail;
                 line: root.cpu-line;
                 area: root.cpu-area;
-                accent: Theme.blue;
+                accent: Theme.metric-cpu;
             }
             StatCard {
                 row: 0;
@@ -384,7 +354,7 @@ export component OverviewPage inherits Rectangle {
                 detail: root.mem-detail;
                 line: root.mem-line;
                 area: root.mem-area;
-                accent: Theme.purple;
+                accent: Theme.metric-memory;
             }
             StatCard {
                 row: root.compact ? 1 : 0;
@@ -396,7 +366,7 @@ export component OverviewPage inherits Rectangle {
                 detail: root.disk-detail;
                 line: root.disk-line;
                 area: root.disk-area;
-                accent: Theme.orange;
+                accent: Theme.metric-disk;
             }
             StatCard {
                 row: root.compact ? 1 : 0;
@@ -408,14 +378,14 @@ export component OverviewPage inherits Rectangle {
                 detail: root.net-detail;
                 line: root.net-line;
                 area: root.net-area;
-                accent: Theme.cyan;
+                accent: Theme.metric-network;
             }
         }
 
         // Bottom section: stacked on portrait, two columns on wide screens.
         if root.compact : VerticalLayout {
             vertical-stretch: 1;
-            spacing: 10px;
+            spacing: 14px;
 
             TopConsumersCard {
                 vertical-stretch: 2;
@@ -445,11 +415,11 @@ export component OverviewPage inherits Rectangle {
 
         if !root.compact : HorizontalLayout {
             vertical-stretch: 1;
-            spacing: 10px;
+            spacing: 14px;
 
             VerticalLayout {
                 horizontal-stretch: 3;
-                spacing: 10px;
+                spacing: 14px;
 
                 CoreGridCard {
                     height: 138px;
@@ -468,7 +438,7 @@ export component OverviewPage inherits Rectangle {
 
             VerticalLayout {
                 horizontal-stretch: 2;
-                spacing: 10px;
+                spacing: 14px;
 
                 StorageCard {
                     height: 190px;

@@ -1,9 +1,9 @@
 import { Theme } from "theme.slint";
-import { ProcessRow, DiagRow, DiagMarkRow, DiskMini, NetMini, TopProcess } from "models.slint";
+import { ProcessRow, DiagRow, DiagMarkRow, DiagConsumerRow, DiskMini, NetMini, TopProcess } from "models.slint";
 
 export component Card inherits Rectangle {
     background: Theme.panel;
-    border-radius: Theme.radius;
+    border-radius: 10px;
     border-width: 1px;
     border-color: Theme.stroke;
     clip: true;
@@ -17,24 +17,26 @@ export component AppButton inherits Rectangle {
     in property <bool> usable: true;
     callback clicked();
 
-    height: 30px;
+    // As tmop's toolbar button: 36 px high, radius 6, semibold 13, 14 px side padding.
+    height: 36px;
     min-width: 72px;
-    border-radius: 8px;
+    border-radius: 6px;
     border-width: 1px;
-    background: !root.usable ? #141B27 : (root.danger ? Theme.red.with-alpha(0.14) : (root.primary ? Theme.blue : #18212F));
-    border-color: !root.usable ? #1A2331 : (root.danger ? Theme.red.with-alpha(0.4) : (root.primary ? Theme.blue : Theme.stroke));
-    opacity: root.usable ? 1 : 0.45;
+    background: !root.usable ? Theme.panel-2 : (root.danger ? Theme.red.with-alpha(0.08) : (root.primary ? Theme.text : Theme.panel-2));
+    border-color: !root.usable ? Theme.stroke-soft : (root.danger ? Theme.red.with-alpha(0.4) : (root.primary ? transparent : Theme.stroke-soft));
+    opacity: root.usable ? 1 : 0.6;
 
     HorizontalLayout {
         padding-left: 14px;
         padding-right: 14px;
-        alignment: start;
+        alignment: center;
         Text {
             text: root.text;
-            color: root.danger ? Theme.red : (root.primary ? #FFFFFF : Theme.text);
-            font-size: 11px;
+            color: !root.usable ? Theme.faint : (root.danger ? Theme.red : (root.primary ? Theme.bg : Theme.text));
+            font-size: 13px;
             font-weight: 600;
             vertical-alignment: center;
+            horizontal-alignment: center;
         }
     }
 
@@ -51,16 +53,16 @@ export component WindowButton inherits Rectangle {
     in property <bool> restore: false;
     callback clicked();
 
-    width: 34px;
-    height: 24px;
+    width: 40px;
+    height: 40px;
     border-radius: 6px;
-    background: ta.has-hover ? (root.danger ? #E0443A : #1B2432) : transparent;
+    background: ta.has-hover ? (root.danger ? #D93A4A : Theme.panel-2) : transparent;
     Text {
         visible: !root.restore;
         width: 100%;
         height: 100%;
         text: root.glyph;
-        color: ta.has-hover && root.danger ? #FFFFFF : Theme.muted;
+        color: ta.has-hover && root.danger ? #FFFFFF : (ta.has-hover ? Theme.text : Theme.faint);
         font-size: 12px;
         horizontal-alignment: center;
         vertical-alignment: center;
@@ -73,7 +75,7 @@ export component WindowButton inherits Rectangle {
         width: 8px;
         height: 8px;
         border-width: 1px;
-        border-color: ta.has-hover && root.danger ? #FFFFFF : Theme.muted;
+        border-color: ta.has-hover && root.danger ? #FFFFFF : (ta.has-hover ? Theme.text : Theme.faint);
         background: transparent;
     }
     Rectangle {
@@ -83,12 +85,37 @@ export component WindowButton inherits Rectangle {
         width: 8px;
         height: 8px;
         border-width: 1px;
-        border-color: ta.has-hover && root.danger ? #FFFFFF : Theme.muted;
-        background: ta.has-hover ? (root.danger ? #E0443A : #1B2432) : Theme.titlebar;
+        border-color: ta.has-hover && root.danger ? #FFFFFF : (ta.has-hover ? Theme.text : Theme.faint);
+        background: ta.has-hover ? (root.danger ? #D93A4A : Theme.panel-2) : transparent;
     }
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
+    }
+}
+
+// The TMOP mark: a 270° ring in the accent colour with a dot in the middle (28 px box).
+export component Logo inherits Rectangle {
+    background: transparent;
+
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 28;
+        viewbox-height: 28;
+        fit: fill;
+        commands: "M 19.5 4.47 A 11 11 0 1 1 4.47 8.5";
+        stroke: Theme.blue;
+        stroke-width: 1.5px;
+        stroke-line-cap: round;
+    }
+    Rectangle {
+        x: (parent.width - 8px) / 2;
+        y: (parent.height - 8px) / 2;
+        width: 8px;
+        height: 8px;
+        border-radius: 4px;
+        background: Theme.blue;
     }
 }
 
@@ -98,38 +125,43 @@ export component NavItem inherits Rectangle {
     in property <bool> active: false;
     callback clicked();
 
-    height: 36px;
+    // A rail entry, as the original tmop draws it: 60 x 46, icon above, tracked label below.
+    width: 60px;
+    height: 46px;
     border-radius: 8px;
-    background: root.active ? Theme.blue.with-alpha(0.13) : (ta.has-hover ? #121A26 : transparent);
+    background: root.active ? Theme.panel-3 : (ta.has-hover ? Theme.panel-2 : transparent);
 
     Rectangle {
         x: 0;
-        y: 10px;
-        width: 3px;
-        height: parent.height - 20px;
-        border-radius: 2px;
+        y: 5px;
+        width: 2px;
+        height: parent.height - 10px;
+        border-radius: 1px;
         background: Theme.blue;
         visible: root.active;
     }
 
     Image {
-        x: 14px;
-        y: (parent.height - 16px) / 2;
-        width: 16px;
-        height: 16px;
+        x: (parent.width - 22px) / 2;
+        y: 3.5px;
+        width: 22px;
+        height: 22px;
         source: root.icon;
-        colorize: root.active ? Theme.blue : Theme.faint;
+        colorize: root.active ? Theme.blue : (ta.has-hover ? Theme.muted : Theme.faint);
         image-fit: contain;
     }
 
     Text {
-        x: 40px;
-        width: parent.width - 48px;
-        height: parent.height;
+        x: 0;
+        width: parent.width;
+        y: parent.height - 18px;
+        height: 14px;
         text: root.text;
-        color: root.active ? Theme.text : Theme.muted;
-        font-size: 13px;
+        color: root.active ? Theme.blue : (ta.has-hover ? Theme.muted : Theme.faint);
+        font-size: 10px;
         font-weight: root.active ? 600 : 400;
+        letter-spacing: 0.4px;
+        horizontal-alignment: center;
         vertical-alignment: center;
     }
 
@@ -145,17 +177,20 @@ export component TopStat inherits Rectangle {
     in property <color> accent: Theme.text;
     in property <bool> compact: false;
 
-    width: root.compact ? 60px : 92px;
+    // A header readout: "CPU 12%", label faint and value bright, as the original draws them.
+    width: root.compact ? 52px : 78px;
     height: 30px;
+    background: transparent;
 
     HorizontalLayout {
         spacing: 6px;
+        cross-axis-alignment: center;
+        alignment: center;
         Text {
-            visible: !root.compact;
             text: root.label;
             color: Theme.faint;
-            font-size: 9px;
-            font-weight: 700;
+            font-size: 11px;
+            font-weight: 400;
             letter-spacing: 0.5px;
             vertical-alignment: center;
         }
@@ -163,10 +198,8 @@ export component TopStat inherits Rectangle {
             text: root.value;
             color: root.accent;
             font-size: 12px;
-            font-weight: 700;
+            font-weight: 600;
             vertical-alignment: center;
-            horizontal-alignment: root.compact ? center : left;
-            horizontal-stretch: root.compact ? 1 : 0;
         }
     }
 }
@@ -183,19 +216,19 @@ export component Sparkline inherits Rectangle {
         y: root.height * 0.25;
         width: 100%;
         height: 1px;
-        background: #FFFFFF.with-alpha(0.035);
+        background: Theme.stroke.with-alpha(0.6);
     }
     if root.show-grid : Rectangle {
         y: root.height * 0.5;
         width: 100%;
         height: 1px;
-        background: #FFFFFF.with-alpha(0.05);
+        background: Theme.stroke;
     }
     if root.show-grid : Rectangle {
         y: root.height * 0.75;
         width: 100%;
         height: 1px;
-        background: #FFFFFF.with-alpha(0.035);
+        background: Theme.stroke.with-alpha(0.6);
     }
 
     Path {
@@ -248,7 +281,7 @@ export component Bar inherits Rectangle {
     in property <color> accent: Theme.blue;
     height: 5px;
     border-radius: 3px;
-    background: #1A2433;
+    background: Theme.panel-2;
     clip: true;
 
     Rectangle {
@@ -263,7 +296,7 @@ export component CoreBar inherits Rectangle {
     in property <float> value: 0;
     height: 100%;
     border-radius: 2px;
-    background: #1A2433;
+    background: Theme.panel-2;
     clip: true;
 
     Rectangle {
@@ -283,51 +316,50 @@ export component StatCard inherits Card {
     in property <string> area;
     in property <color> accent: Theme.blue;
 
+    // tmop's resource tile: uppercase label, Light value, sparkline and a mono footer.
     VerticalLayout {
-        padding: 12px;
-        spacing: 4px;
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 16px;
+        padding-bottom: 12px;
+        spacing: 3px;
 
-        HorizontalLayout {
-            spacing: 6px;
-            cross-axis-alignment: center;
-            Text {
-                text: root.title;
-                color: Theme.muted;
-                font-size: 9px;
-                font-weight: 700;
-                letter-spacing: 0.6px;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-            Text {
-                text: root.value;
-                color: Theme.text;
-                font-size: 20px;
-                font-weight: 700;
-                vertical-alignment: center;
-            }
+        Text {
+            text: root.title;
+            color: Theme.faint;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 1.5px;
+        }
+
+        Text {
+            text: root.value;
+            color: Theme.text;
+            font-size: 30px;
+            font-weight: 300;
+            overflow: elide;
+            wrap: no-wrap;
         }
 
         Sparkline {
             line: root.line;
             area: root.area;
             accent: root.accent;
-            show-grid: true;
             vertical-stretch: 1;
-            min-height: 32px;
+            min-height: 40px;
         }
 
         Text {
             text: root.detail;
             color: Theme.faint;
-            font-size: 9px;
+            font-size: 12px;
             overflow: elide;
             wrap: no-wrap;
         }
     }
 }
 
-export component MiniStat inherits Card {
+export component MiniStat inherits Rectangle {
     in property <string> title;
     in property <string> value;
     in property <string> line;
@@ -335,25 +367,33 @@ export component MiniStat inherits Card {
     in property <color> accent: Theme.blue;
     in property <bool> show-axis: false;
 
+    // One tile of the history strip: tracked label left, mono value right, graph, axis.
+    background: transparent;
+
     VerticalLayout {
-        padding: 10px;
-        spacing: 2px;
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: 12px;
+        padding-bottom: 6px;
+        spacing: 3px;
+
         HorizontalLayout {
             cross-axis-alignment: center;
             Text {
                 text: root.title;
-                color: Theme.muted;
-                font-size: 9px;
-                font-weight: 700;
-                letter-spacing: 0.5px;
+                color: Theme.faint;
+                font-size: 11px;
+                font-weight: 400;
+                letter-spacing: 1.5px;
                 vertical-alignment: center;
                 horizontal-stretch: 1;
             }
             Text {
                 text: root.value;
-                color: root.accent;
+                color: Theme.text;
                 font-size: 13px;
-                font-weight: 700;
+                font-weight: 600;
+                letter-spacing: 0.3px;
                 vertical-alignment: center;
             }
         }
@@ -362,13 +402,13 @@ export component MiniStat inherits Card {
             area: root.area;
             accent: root.accent;
             vertical-stretch: 1;
-            min-height: 20px;
+            min-height: 48px;
         }
         if root.show-axis : HorizontalLayout {
-            height: 8px;
-            Text { text: "2 分钟"; color: Theme.faint; font-size: 7px; horizontal-stretch: 1; }
-            Text { text: "60 秒"; color: Theme.faint; font-size: 7px; horizontal-alignment: center; horizontal-stretch: 1; }
-            Text { text: "现在"; color: Theme.faint; font-size: 7px; horizontal-alignment: right; horizontal-stretch: 1; }
+            height: 10px;
+            Text { text: "2 分钟"; color: Theme.faint; font-size: 10px; letter-spacing: 0.4px; horizontal-stretch: 1; }
+            Text { text: "60 秒"; color: Theme.faint; font-size: 10px; letter-spacing: 0.4px; horizontal-alignment: center; horizontal-stretch: 1; }
+            Text { text: "现在"; color: Theme.faint; font-size: 10px; letter-spacing: 0.4px; horizontal-alignment: right; horizontal-stretch: 1; }
         }
     }
 }
@@ -394,7 +434,7 @@ export component HealthRing inherits Rectangle {
         height: 100%;
         border-radius: 44px;
         border-width: 5px;
-        border-color: #1B2637;
+        border-color: Theme.stroke;
         background: transparent;
     }
 
@@ -517,43 +557,44 @@ export component SearchBox inherits Rectangle {
     in-out property <string> text;
     callback edited(string);
 
-    height: 32px;
-    border-radius: 9px;
-    background: #0F1723;
+    // As tmop's header search: 40 px high, radius 6, control fill, 16 px icon at left+22.
+    height: 40px;
+    border-radius: 6px;
+    background: Theme.control;
     border-width: 1px;
-    border-color: #223047;
+    border-color: Theme.control-stroke;
 
     Image {
-        x: 11px;
-        y: (parent.height - 13px) / 2;
-        width: 13px;
-        height: 13px;
+        x: 22px;
+        y: (parent.height - 16px) / 2;
+        width: 16px;
+        height: 16px;
         source: @image-url("icons/search.svg");
         colorize: Theme.faint;
         image-fit: contain;
     }
 
     TextInput {
-        x: 34px;
+        x: 38px;
         y: 0;
-        width: parent.width - 46px;
+        width: parent.width - 52px;
         height: 100%;
         text <=> root.text;
         color: Theme.text;
-        font-size: 12px;
+        font-size: 14px;
         vertical-alignment: center;
         edited => { root.edited(root.text); }
         accepted => { root.edited(root.text); }
     }
 
     if root.text == "" : Text {
-        x: 34px;
+        x: 38px;
         y: 0;
-        width: parent.width - 46px;
+        width: parent.width - 52px;
         height: 100%;
-        text: "搜索进程、PID 或用户";
+        text: "按名称、PID、用户或描述搜索进程";
         color: Theme.faint;
-        font-size: 12px;
+        font-size: 14px;
         vertical-alignment: center;
     }
 }
@@ -561,30 +602,51 @@ export component SearchBox inherits Rectangle {
 export component Segmented inherits Rectangle {
     in property <[string]> options;
     in-out property <int> current: 0;
+    // tabs: tmop's tab bar (36 px band, hairline below, accent underline).
+    in property <bool> tabs: false;
     callback changed(int);
 
-    height: 30px;
-    border-radius: 8px;
-    background: #0C131E;
-    border-width: 1px;
-    border-color: Theme.stroke-soft;
+    height: root.tabs ? 36px : 28px;
+    border-radius: root.tabs ? 0px : 6px;
+    background: root.tabs ? transparent : Theme.control;
+    border-width: root.tabs ? 0px : 1px;
+    border-color: Theme.control-stroke;
+
+    if root.tabs : Rectangle {
+        y: parent.height - 1px;
+        width: 100%;
+        height: 1px;
+        background: Theme.stroke-soft;
+    }
 
     HorizontalLayout {
-        padding: 3px;
-        spacing: 2px;
+        padding: root.tabs ? 0px : 2px;
+        spacing: root.tabs ? 0px : 2px;
         for option[i] in root.options : Rectangle {
             horizontal-stretch: 1;
-            border-radius: 6px;
-            background: root.current == i ? Theme.panel-3 : transparent;
+            border-radius: root.tabs ? 0px : 4px;
+            background: root.current == i && !root.tabs ? Theme.panel-2 : transparent;
             Text {
-                width: 100%;
-                height: 100%;
+                x: root.tabs ? 14px : 0px;
+                y: 0px;
+                width: root.tabs ? parent.width - 28px : parent.width;
+                height: parent.height;
                 text: option;
-                color: root.current == i ? Theme.text : Theme.faint;
-                font-size: 10px;
+                color: root.current == i ? Theme.text : (root.tabs ? Theme.muted : Theme.faint);
+                font-size: root.tabs ? 13px : 11px;
                 font-weight: root.current == i ? 600 : 400;
-                horizontal-alignment: center;
+                horizontal-alignment: root.tabs ? left : center;
                 vertical-alignment: center;
+            }
+            // Accent underline of the selected tab.
+            if root.tabs : Rectangle {
+                visible: root.current == i;
+                x: 4px;
+                y: parent.height - 3px;
+                width: parent.width - 8px;
+                height: 2px;
+                border-radius: 1px;
+                background: Theme.blue;
             }
             TouchArea {
                 mouse-cursor: pointer;
@@ -602,9 +664,10 @@ export component SortHeader inherits Rectangle {
     in property <string> column;
     in property <string> active;
     in property <bool> asc: false;
+    in property <bool> numeric: false;
     callback sort(string);
 
-    height: 30px;
+    height: 36px;
     background: transparent;
 
     Text {
@@ -612,10 +675,11 @@ export component SortHeader inherits Rectangle {
         width: parent.width;
         height: parent.height;
         text: root.label + (root.active == root.column ? (root.asc ? " ↑" : " ↓") : "");
-        color: root.active == root.column ? Theme.blue : Theme.muted;
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: 0.3px;
+        color: root.active == root.column ? Theme.blue : Theme.faint;
+        font-size: 11px;
+        font-weight: root.active == root.column ? 600 : 400;
+        letter-spacing: 0.9px;
+        horizontal-alignment: root.numeric ? right : left;
         vertical-alignment: center;
         overflow: elide;
         wrap: no-wrap;
@@ -634,16 +698,31 @@ export component ProcessRowItem inherits Rectangle {
     callback clicked();
     callback activated();
     callback context-menu(pid: int, name: string, x: length, y: length);
+    callback toggle-expand(int);
 
     height: 40px;
-    background: root.selected ? Theme.blue.with-alpha(0.14) : (ta.has-hover ? #131C29 : transparent);
+    background: root.selected ? Theme.blue.with-alpha(0.07) : (ta.has-hover ? Theme.panel-2 : transparent);
 
-    Rectangle {
-        x: 0;
-        width: 2px;
-        height: parent.height;
+    // Selected row: 1 px accent inset lines top and bottom, as tmop draws it.
+    if root.selected : Rectangle {
+        y: 0px;
+        width: 100%;
+        height: 1px;
         background: Theme.blue;
-        visible: root.selected;
+    }
+    if root.selected : Rectangle {
+        y: parent.height - 1px;
+        width: 100%;
+        height: 1px;
+        background: Theme.blue;
+    }
+    // Row rule under every row.
+    Rectangle {
+        y: parent.height - 1px;
+        width: 100%;
+        height: 1px;
+        background: Theme.text.with-alpha(0.06);
+        visible: !root.selected;
     }
 
     HorizontalLayout {
@@ -652,16 +731,46 @@ export component ProcessRowItem inherits Rectangle {
         spacing: 8px;
         cross-axis-alignment: center;
 
+        // Tree indentation: one step per depth level, only visible in tree view.
         Rectangle {
+            width: root.data.depth * 14px;
+            height: 1px;
+            background: transparent;
+        }
+
+        // In tree view a parent row swaps its avatar for an expand chevron.
+        if root.data.expandable : Rectangle {
             width: 26px;
             height: 26px;
             border-radius: 8px;
-            background: root.data.tone == 0 ? #2E6BFF : (root.data.tone == 1 ? #8E5BF0 : (root.data.tone == 2 ? #E07A1F : (root.data.tone == 3 ? #2FAE74 : #3E8E9E)));
+            background: chevron-ta.has-hover ? Theme.panel-3 : transparent;
+            border-width: 1px;
+            border-color: Theme.stroke-soft;
+            Text {
+                width: 100%;
+                height: 100%;
+                text: root.data.expanded ? "▾" : "▸";
+                color: Theme.muted;
+                font-size: 12px;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            chevron-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.toggle-expand(root.data.pid); }
+            }
+        }
+        if !root.data.expandable : Rectangle {
+            width: 26px;
+            height: 26px;
+            border-radius: 8px;
+            background: root.data.tone == 0 ? Theme.indigo : (root.data.tone == 1 ? Theme.purple : (root.data.tone == 2 ? Theme.orange : (root.data.tone == 3 ? Theme.green : Theme.teal)));
             Text {
                 width: 100%;
                 height: 100%;
                 text: root.data.initial;
-                color: #FFFFFF;
+                color: Theme.bg;
                 font-size: 11px;
                 font-weight: 700;
                 horizontal-alignment: center;
@@ -809,30 +918,30 @@ export component CoreCellView inherits Rectangle {
     in property <string> usage-text;
     in property <bool> active: true;
 
-    height: 36px;
+    // tmop's heat cell: accent mixed by load, index top-left, percentage top-right.
+    height: 44px;
     min-width: 32px;
-    border-radius: 7px;
-    background: !root.active ? transparent : (root.usage >= 90 ? Theme.red.with-alpha(0.78) : (root.usage >= 70 ? Theme.orange.with-alpha(0.7) : (root.usage >= 35 ? Theme.blue.with-alpha(0.55) : Theme.blue.with-alpha(0.22))));
+    border-radius: 4px;
+    background: !root.active ? transparent : Theme.blue.with-alpha(0.06 + (Math.max(0, Math.min(100, root.usage)) / 100) * 0.55);
     border-width: 1px;
-    border-color: !root.active ? transparent : (root.usage >= 90 ? Theme.red.with-alpha(0.5) : #FFFFFF.with-alpha(0.04));
+    border-color: !root.active ? transparent : Theme.text.with-alpha(0.06);
 
-    VerticalLayout {
+    HorizontalLayout {
         padding-left: 6px;
         padding-right: 6px;
-        padding-top: 4px;
-        padding-bottom: 4px;
-        spacing: 0px;
+        cross-axis-alignment: center;
         Text {
-            text: "C" + root.index;
-            color: root.active ? #FFFFFF.with-alpha(0.55) : transparent;
-            font-size: 8px;
-            font-weight: 600;
+            text: root.index;
+            color: root.active ? Theme.faint : transparent;
+            font-size: 10px;
+            font-weight: 400;
         }
+        Rectangle { horizontal-stretch: 1; background: transparent; }
         Text {
             text: root.active ? root.usage-text : "";
-            color: root.usage >= 35 ? #FFFFFF : Theme.muted;
+            color: root.usage >= 55 ? Theme.bg : Theme.muted;
             font-size: 11px;
-            font-weight: 700;
+            font-weight: 600;
         }
     }
 }
@@ -979,12 +1088,12 @@ export component TopProcessRow inherits Rectangle {
             width: 20px;
             height: 20px;
             border-radius: 6px;
-            background: root.data.tone == 0 ? #2E6BFF : (root.data.tone == 1 ? #8E5BF0 : (root.data.tone == 2 ? #E07A1F : (root.data.tone == 3 ? #2FAE74 : #3E8E9E)));
+            background: root.data.tone == 0 ? Theme.indigo : (root.data.tone == 1 ? Theme.purple : (root.data.tone == 2 ? Theme.orange : (root.data.tone == 3 ? Theme.green : Theme.teal)));
             Text {
                 width: 100%;
                 height: 100%;
                 text: root.data.initial;
-                color: #FFFFFF;
+                color: Theme.bg;
                 font-size: 9px;
                 font-weight: 700;
                 horizontal-alignment: center;
@@ -1072,42 +1181,48 @@ export component DiagTableCard inherits Card {
 
     VerticalLayout {
         alignment: start;
-        padding: 14px;
+        padding-left: 22px;
+        padding-right: 22px;
+        padding-top: 16px;
+        padding-bottom: 18px;
         spacing: 5px;
 
+        // Section heading: uppercase, semibold, faint, with the mono right text, as tmop's section_card.
         HorizontalLayout {
+            height: 22px;
             Text {
                 text: root.title;
-                color: Theme.text;
-                font-size: 12px;
+                color: Theme.faint;
+                font-size: 11px;
                 font-weight: 600;
+                letter-spacing: 1.8px;
                 vertical-alignment: center;
                 horizontal-stretch: 1;
             }
             Text {
                 text: root.subtitle;
                 color: Theme.faint;
-                font-size: 9px;
+                font-size: 12px;
                 vertical-alignment: center;
             }
         }
 
         Rectangle {
             height: 24px;
-            background: #0C131E;
+            background: Theme.panel;
             border-radius: 6px;
             HorizontalLayout {
                 padding-left: 9px;
                 padding-right: 9px;
                 spacing: 5px;
                 cross-axis-alignment: center;
-                Text { text: "指标 / 趋势"; color: Theme.faint; font-size: 9px; horizontal-stretch: 1; vertical-alignment: center; }
-                Text { text: "当前"; color: Theme.faint; font-size: 9px; width: 56px; horizontal-alignment: right; vertical-alignment: center; }
-                Text { text: "最大"; color: Theme.faint; font-size: 9px; width: 56px; horizontal-alignment: right; vertical-alignment: center; }
-                Text { text: "P99"; color: Theme.faint; font-size: 9px; width: 56px; horizontal-alignment: right; vertical-alignment: center; }
-                Text { text: "阈值"; color: Theme.faint; font-size: 9px; width: 66px; horizontal-alignment: right; vertical-alignment: center; }
-                Text { text: "超阈"; color: Theme.faint; font-size: 9px; width: 34px; horizontal-alignment: right; vertical-alignment: center; }
-                Text { text: "级别"; color: Theme.faint; font-size: 9px; width: 44px; horizontal-alignment: right; vertical-alignment: center; }
+                Text { text: "指标 / 趋势"; color: Theme.faint; font-size: 10px; letter-spacing: 0.4px; horizontal-stretch: 1; vertical-alignment: center; }
+                Text { text: "当前"; color: Theme.faint; font-size: 10px; width: 56px; horizontal-alignment: right; vertical-alignment: center; }
+                Text { text: "最大"; color: Theme.faint; font-size: 10px; width: 56px; horizontal-alignment: right; vertical-alignment: center; }
+                Text { text: "P99"; color: Theme.faint; font-size: 10px; width: 56px; horizontal-alignment: right; vertical-alignment: center; }
+                Text { text: "阈值"; color: Theme.faint; font-size: 10px; width: 66px; horizontal-alignment: right; vertical-alignment: center; }
+                Text { text: "超阈"; color: Theme.faint; font-size: 10px; width: 34px; horizontal-alignment: right; vertical-alignment: center; }
+                Text { text: "级别"; color: Theme.faint; font-size: 10px; width: 44px; horizontal-alignment: right; vertical-alignment: center; }
             }
         }
 
@@ -1115,7 +1230,7 @@ export component DiagTableCard inherits Card {
             vertical-stretch: root.tall ? 1 : 0;
             min-height: root.tall ? 76px : 66px;
             border-radius: 5px;
-            background: row.level == 2 ? Theme.red.with-alpha(0.07) : (row.level == 1 ? Theme.orange.with-alpha(0.05) : (row-ta.has-hover ? #121A26 : transparent));
+            background: row.level == 2 ? Theme.red.with-alpha(0.07) : (row.level == 1 ? Theme.orange.with-alpha(0.05) : (row-ta.has-hover ? Theme.panel-2 : transparent));
             HorizontalLayout {
                 padding-left: 9px;
                 padding-right: 9px;
@@ -1182,12 +1297,14 @@ export component DiagTableCard inherits Card {
 
 export component DiagMarkChip inherits Rectangle {
     in property <DiagMarkRow> mark;
+    in property <bool> selected: false;
+    callback clicked();
     height: 50px;
     width: 190px;
     border-radius: 9px;
-    background: Theme.panel-2;
+    background: root.selected ? Theme.blue.with-alpha(0.16) : Theme.panel-2;
     border-width: 1px;
-    border-color: Theme.stroke-soft;
+    border-color: root.selected ? Theme.blue : Theme.stroke-soft;
 
     VerticalLayout {
         padding-left: 10px;
@@ -1197,7 +1314,7 @@ export component DiagMarkChip inherits Rectangle {
         spacing: 2px;
         Text {
             text: root.mark.label;
-            color: Theme.text;
+            color: root.selected ? Theme.blue : Theme.text;
             font-size: 10px;
             font-weight: 600;
             overflow: elide;
@@ -1207,6 +1324,98 @@ export component DiagMarkChip inherits Rectangle {
             text: root.mark.summary;
             color: Theme.faint;
             font-size: 9px;
+            overflow: elide;
+            wrap: no-wrap;
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component DiagConsumerRowView inherits Rectangle {
+    in property <DiagConsumerRow> data;
+    height: 34px;
+
+    HorizontalLayout {
+        padding-left: 2px;
+        padding-right: 4px;
+        spacing: 7px;
+        cross-axis-alignment: center;
+
+        Rectangle {
+            width: 22px;
+            height: 22px;
+            border-radius: 7px;
+            background: root.data.tone == 0 ? Theme.indigo : (root.data.tone == 1 ? Theme.purple : (root.data.tone == 2 ? Theme.orange : (root.data.tone == 3 ? Theme.green : Theme.teal)));
+            Text {
+                width: 100%;
+                height: 100%;
+                text: root.data.initial;
+                color: Theme.bg;
+                font-size: 10px;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 3;
+            min-width: 80px;
+            spacing: 0px;
+            Text {
+                text: root.data.name;
+                color: Theme.text;
+                font-size: 11px;
+                font-weight: 500;
+                overflow: elide;
+                wrap: no-wrap;
+            }
+            Text {
+                text: root.data.instances > 1 ? root.data.instances + " 个实例" : "单实例";
+                color: Theme.faint;
+                font-size: 8px;
+            }
+        }
+        Rectangle {
+            width: 70px;
+            height: 4px;
+            border-radius: 2px;
+            background: Theme.panel-2;
+            clip: true;
+            Rectangle {
+                width: parent.width * (Math.max(0, Math.min(100, root.data.cpu)) / 100);
+                height: parent.height;
+                border-radius: 2px;
+                background: root.data.cpu >= 50 ? Theme.orange : Theme.blue;
+            }
+        }
+        Text {
+            text: root.data.cpu-text;
+            color: Theme.blue;
+            font-size: 10px;
+            font-weight: 600;
+            width: 60px;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.data.mem-text;
+            color: Theme.muted;
+            font-size: 10px;
+            width: 66px;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.data.disk-text;
+            color: Theme.faint;
+            font-size: 9px;
+            width: 76px;
+            horizontal-alignment: right;
+            vertical-alignment: center;
             overflow: elide;
             wrap: no-wrap;
         }
@@ -1240,12 +1449,12 @@ export component WindowTitleBar inherits Rectangle {
                 width: 17px;
                 height: 17px;
                 border-radius: 5px;
-                background: @linear-gradient(135deg, #2E9BFF 0%, #0A6BE0 100%);
+                background: @linear-gradient(135deg, Theme.blue-soft 0%, Theme.blue 100%);
                 Text {
                     width: 100%;
                     height: 100%;
                     text: "T";
-                    color: #FFFFFF;
+                    color: Theme.bg;
                     font-size: 10px;
                     font-weight: 800;
                     horizontal-alignment: center;

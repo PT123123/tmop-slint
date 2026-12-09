@@ -1,25 +1,46 @@
-// Shared visual language: deep navy surfaces with iOS system-blue accents.
+// Shared visual language: the original tmop palette — navy surfaces, teal accent.
 export global Theme {
-    in-out property <color> bg: #080C12;
-    in-out property <color> sidebar: #0A0F17;
-    in-out property <color> titlebar: #070B10;
-    in-out property <color> panel: #101722;
-    in-out property <color> panel-2: #151E2C;
-    in-out property <color> panel-3: #1A2433;
-    in-out property <color> stroke: #1E2A3C;
-    in-out property <color> stroke-soft: #16202F;
-    in-out property <color> text: #E9EEF7;
-    in-out property <color> muted: #8A96AA;
-    in-out property <color> faint: #5D6A7E;
-    in-out property <color> blue: #0A84FF;
-    in-out property <color> blue-soft: #58A8FF;
-    in-out property <color> cyan: #64D2FF;
-    in-out property <color> green: #30D158;
-    in-out property <color> orange: #FF9F0A;
-    in-out property <color> red: #FF453A;
-    in-out property <color> purple: #BF5AF2;
-    in-out property <color> pink: #FF6482;
-    in-out property <color> teal: #40C8E0;
+    // Chrome and surfaces (tmop DARK palette: chrome/body #0B0F1C, card #141724).
+    in-out property <color> bg: #0B0F1C;
+    in-out property <color> sidebar: #0B0F1C;
+    in-out property <color> titlebar: #0B0F1C;
+    in-out property <color> panel: #141724;
+    in-out property <color> panel-2: #1A1D2A;
+    in-out property <color> panel-3: #152932;
+    in-out property <color> stroke: #1C202C;
+    in-out property <color> stroke-soft: #1F222E;
+    in-out property <color> text: #E8ECF5;
+    in-out property <color> muted: #A7B2C9;
+    in-out property <color> faint: #7C8AA5;
+
+    // Accent (teal) and semantic colours, as the original tmop draws them.
+    in-out property <color> blue: #5EEAD4;
+    in-out property <color> blue-soft: #8FF0E0;
+    in-out property <color> cyan: #5EEAD4;
+    in-out property <color> green: #6EE7A8;
+    in-out property <color> orange: #F5B86B;
+    in-out property <color> red: #FF7A8A;
+    in-out property <color> purple: #C9A6FF;
+    in-out property <color> pink: #FFB4C8;
+    in-out property <color> teal: #5EEAD4;
+    in-out property <color> indigo: #8B9CFF;
+    in-out property <color> yellow: #F5D28F;
+
+    // Metric colours, one per resource, as tmop's default_metric_color().
+    in-out property <color> metric-cpu: #5EEAD4;
+    in-out property <color> metric-memory: #8B9CFF;
+    in-out property <color> metric-disk: #C9A6FF;
+    in-out property <color> metric-gpu: #FFB4C8;
+    in-out property <color> metric-network: #E8ECF5;
+
+    // Window backdrop gradient stops (highlight, mid, edge).
+    in-out property <color> backdrop-top: #16213A;
+    in-out property <color> backdrop-mid: #0B0F1C;
+    in-out property <color> backdrop-edge: #070A12;
+
+    // Controls (search field, buttons): #171B27 fill, #1F222E stroke.
+    in-out property <color> control: #171B27;
+    in-out property <color> control-stroke: #1F222E;
 
     in-out property <length> radius: 12px;
     in-out property <length> radius-small: 8px;
